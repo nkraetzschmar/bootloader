@@ -94,7 +94,7 @@ int16 find_esp(void)
 		return -1;
 	}
 
-	error = disk_read(io_buf, 0x0020, 0x0001);
+	error = disk_read(io_buf, 0x0021, 0x0001);
 	if (error != 0) return error;
 
 	header = (struct gpt_header *) io_buf;

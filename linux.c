@@ -39,7 +39,12 @@ int16 load_kernel(void)
 	if (sectors_read != 0x00000002) return -1;
 
 	real_mode_sectors = setup_header->setup_sects;
-	sectors_to_read = real_mode_sectors -1;
+	if (real_mode_sectors == 0x00) real_mode_sectors = 0x04;
+	if ((uint32) (real_mode_sectors + 1) * 0x0200 > sizeof(real_mode_kernel_code)) {
+		print_str("Real mode code too large\r\n");
+		return -1;
+	}
+	sectors_to_read = real_mode_sectors - 1;
 	sectors_read = read(real_mode_kernel_code + 0x0400, sectors_to_read);
 	if (sectors_read != sectors_to_read) return -1;
 
