@@ -183,7 +183,7 @@ int16 load_fat32(void)
 
 static char * decode_name(struct fat32_dir_entry *entry)
 {
-	static char buf[0x000a];
+	static char buf[0x000d]; /* 8 name + '.' + 3 ext + NUL */
 
 	char c;
 	char *ptr;
@@ -215,6 +215,7 @@ static int16 load_dir(void)
 {
 	uint8 *io_buf;
 	uint8 file_save[sizeof(file)];
+	uint32 sectors_read;
 
 	if (dir_cache.is_valid && dir_cache.current_dir == fs.current_dir) return 0;
 
@@ -226,7 +227,6 @@ static int16 load_dir(void)
 
 	dir_cache.buf         = (struct fat32_dir_entry *) io_buf;
 	dir_cache.current_dir = fs.current_dir;
-	dir_cache.num_entries = io_buf_len / sizeof(struct fat32_dir_entry);
 
 	memcpy(file_save, &file, sizeof(file));
 
@@ -234,13 +234,15 @@ static int16 load_dir(void)
 	file.start_cluster = fs.current_dir;
 	reset_seek();
 
-	if (read((uint8 *) dir_cache.buf, io_buf_len / 0x0200) == 0) {
+	sectors_read = read((uint8 *) dir_cache.buf, io_buf_len / 0x0200);
+	memcpy(&file, file_save, sizeof(file));
+
+	if (sectors_read == 0x00000000) {
 		dir_cache.is_valid = 0;
-		memcpy(&file, file_save, sizeof(file));
 		return -1;
 	}
 
-	memcpy(&file, file_save, sizeof(file));
+	dir_cache.num_entries = sectors_read * 0x0200 / sizeof(struct fat32_dir_entry);
 	return 0;
 }
 
@@ -288,6 +290,7 @@ static struct fat32_dir_entry * next_entry(struct fat32_dir_entry **entries, uin
 			if (lfn_cursor <= buf + 13) {
 				print_str("LFN exceeds max range\r\n");
 				lfn_cursor = (void *) 0;
+				continue;
 			}
 
 			for (int16 j = 0x0001; j >= 0x0000; --j) *(--lfn_cursor) = (lfn_entry->name3[j] <= 0x7f) ? (uint8)lfn_entry->name3[j] : 0x00;

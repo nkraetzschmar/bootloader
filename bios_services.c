@@ -35,7 +35,7 @@ void reset()
 
 void print_char(char c)
 {
-	__asm__ __volatile__ ( "int $0x10" : : "a" (0x0e00 | c) : );
+	__asm__ __volatile__ ( "int $0x10" : : "a" (0x0e00 | (uint8) c) : );
 }
 
 int16 disk_read(uint8 *buffer, uint16 sectors, uint32 lba)
@@ -130,13 +130,13 @@ int16 mem_move(uint8 *dst, const uint8 *src, uint32 len)
 		((uint8 *) global_descriptor_table)[i] = 0x00;
 	}
 
-	global_descriptor_table[2].limit = 0x7fff;
+	global_descriptor_table[2].limit = 0xffff;
 	global_descriptor_table[2].base_low = ((uint32) src) & 0x0000ffff;
 	global_descriptor_table[2].base_mid = (((uint32) src) & 0x00ff0000) >> 0x10;
 	global_descriptor_table[2].base_high = (((uint32) src) & 0xff000000) >> 0x18;
 	global_descriptor_table[2].access_mode = 0x93;
 
-	global_descriptor_table[3].limit = 0x7fff;
+	global_descriptor_table[3].limit = 0xffff;
 	global_descriptor_table[3].base_low = ((uint32) dst) & 0x0000ffff;
 	global_descriptor_table[3].base_mid = (((uint32) dst) & 0x00ff0000) >> 0x10;
 	global_descriptor_table[3].base_high = (((uint32) dst) & 0xff000000) >> 0x18;

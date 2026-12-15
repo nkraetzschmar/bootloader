@@ -177,10 +177,12 @@ void init()
 	memcpy(real_mode_kernel, prot_mode_kernel + kernel_offset, 0x0400);
 	memcpy(&setup_header, real_mode_kernel + 0x01f1, sizeof(struct setup_header));
 
+	if (setup_header.setup_sects == 0x00) setup_header.setup_sects = 0x04;
+
 	real_mode_kernel_len = (setup_header.setup_sects + 0x0001) * 0x0200;
 	prot_mode_kernel_len = setup_header.syssize * 0x0010;
 
-	if (setup_header.header != 0x53726448 || real_mode_kernel_len + prot_mode_kernel_len > kernel_len) {
+	if (setup_header.header != 0x53726448 || real_mode_kernel_len > 0x8000 || real_mode_kernel_len + prot_mode_kernel_len > kernel_len) {
 		print_str("invalid kernel image\n");
 		halt();
 	}

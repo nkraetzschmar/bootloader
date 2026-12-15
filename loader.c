@@ -39,17 +39,13 @@ static void key_value(char **line, char **key, char **value)
 	*key = ptr;
 
 	while (*ptr != ' ' && *ptr != '\n' && *ptr != 0x00) ++ptr;
-	*ptr = 0x00;
-	++ptr;
+	if (*ptr == ' ') *(ptr++) = 0x00;
 
 	while (*ptr == ' ') ++ptr;
 	*value = ptr;
 
 	while (*ptr != '\n' && *ptr != 0x00) ++ptr;
-	if (*ptr == '\n') {
-		*ptr = 0x00;
-		++ptr;
-	}
+	if (*ptr == '\n') *(ptr++) = 0x00;
 
 	*line = ptr;
 }
@@ -90,8 +86,11 @@ static void dir_entry_callback(const char *entry_name, int32 entry_index, uint32
 	uint16 name_len;
 
 	name_len = strlen(entry_name);
-	if (streq(entry_name + name_len - 5, ".conf")) {
-		if (num_config_entries > 0x0010) print_str("Too many config entries - ignoring excess ones\r\n");
+	if (name_len >= 5 && streq(entry_name + name_len - 5, ".conf")) {
+		if (num_config_entries >= 0x0010) {
+			print_str("Too many config entries - ignoring excess ones\r\n");
+			return;
+		}
 
 		config_entries[num_config_entries].cluster     = entry_cluster;
 		config_entries[num_config_entries].size        = entry_size;
@@ -106,8 +105,11 @@ static void dir_entry_callback_uki(const char *entry_name, int32 entry_index, ui
 	uint16 name_len;
 
 	name_len = strlen(entry_name);
-	if (streq(entry_name + name_len - 4, ".efi")) {
-		if (num_config_entries > 0x0010) print_str("Too many config entries - ignoring excess ones\r\n");
+	if (name_len >= 4 && streq(entry_name + name_len - 4, ".efi")) {
+		if (num_config_entries >= 0x0010) {
+			print_str("Too many config entries - ignoring excess ones\r\n");
+			return;
+		}
 
 		config_entries[num_config_entries].cluster     = entry_cluster;
 		config_entries[num_config_entries].size        = entry_size;
@@ -141,12 +143,9 @@ static uint16 str_to_uint16(const char *str, const char **end_ptr)
 		if (*str < '0' || *str > '9') break;
 		digit = *str - '0';
 
-		if (value > 0xffff / 10) return 0xffff;
-		value *= 10;
+		if (value > 0xffff / 10 || value * 10 > 0xffff - digit) value = 0xffff;
+		else value = value * 10 + digit;
 
-		if (value > 0xffff - digit) return 0xffff;
-
-		value += digit;
 		str++;
 	}
 
@@ -439,6 +438,7 @@ int16 find_entry_conf(void)
 
 	int16 error;
 	auto_release uint8 *io_buf = (void *) 0;
+	uint32 bytes_read;
 
 	error = chdir((void *) 0);
 	if (error != 0) return error;
@@ -459,11 +459,14 @@ int16 find_entry_conf(void)
 
 	for (uint16 i = 0; i < num_config_entries; ++i) {
 		open_cluster(config_entries[i].cluster, config_entries[i].size);
-		error = read(io_buf, 0x00000020);
-		if (error == 0x00000000) {
+		bytes_read = read(io_buf, 0x00000020) * 0x0200;
+		if (bytes_read == 0x00000000) {
 			print_str("Failed to read entry\r\n");
-			return error;
+			continue;
 		}
+
+		if (bytes_read > config_entries[i].size) bytes_read = config_entries[i].size;
+		io_buf[bytes_read] = 0x00;
 
 		parse_entry(&entry, (char *) io_buf);
 		entry.is_bad = config_entries[i].is_bad;
@@ -506,7 +509,7 @@ int16 find_entry_uki(void)
 		error = read(io_buf, 0x00000002);
 		if (error == 0x00000000) {
 			print_str("Failed to read entry\r\n");
-			return error;
+			continue;
 		}
 
 		setup_header = (struct setup_header *) (io_buf + 0x01f1);
